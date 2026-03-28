@@ -1,0 +1,87 @@
+# ============================================================
+# Sample Kubernetes infrastructure manifest
+# INTENTIONALLY uses VULNERABLE component versions for demo purposes.
+# Run pr-scanner.py against this file to see CVE recommendations.
+# ============================================================
+
+---
+# ingress-nginx Helm release (vulnerable: < v1.13.9 / v1.14.5 / v1.15.1)
+# Affected by: CVE-2026-4342, CVE-2026-24512, CVE-2026-24513, CVE-2026-24514,
+#              CVE-2026-1580, CVE-2025-1974, CVE-2025-1097, CVE-2025-1098,
+#              CVE-2025-24513, CVE-2025-24514, CVE-2025-1767
+apiVersion: helm.cattle.io/v1
+kind: HelmChart
+metadata:
+  name: ingress-nginx
+  namespace: kube-system
+spec:
+  chart: ingress-nginx
+  repo: https://kubernetes.github.io/ingress-nginx
+  version: "4.9.0"           # Chart version — controller image tag below is what matters
+  valuesContent: |-
+    controller:
+      image:
+        tag: "v1.11.0"       # VULNERABLE — fix: v1.13.9, v1.14.5, or v1.15.1
+
+---
+# NFS CSI Driver (vulnerable: affected by CVE-2026-3864 path traversal)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: csi-nfs-controller
+  namespace: kube-system
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: csi-nfs-controller
+  template:
+    metadata:
+      labels:
+        app: csi-nfs-controller
+    spec:
+      containers:
+        - name: nfs-driver
+          image: registry.k8s.io/sig-storage/nfsplugin:v4.7.0   # VULNERABLE — fix: v4.9.0+
+
+---
+# secrets-store-csi-driver (vulnerable: CVE-2025-7445 — leaks SA tokens in logs)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: secrets-store-csi-driver
+  namespace: kube-system
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: secrets-store-csi-driver
+  template:
+    metadata:
+      labels:
+        app: secrets-store-csi-driver
+    spec:
+      containers:
+        - name: secrets-store
+          image: registry.k8s.io/csi-secrets-store/driver:v1.3.0  # VULNERABLE
+
+---
+# azure-file-csi-driver (vulnerable: CVE-2024-3744 — leaks SA tokens in logs)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: azure-file-csi-driver
+  namespace: kube-system
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: azure-file-csi-driver
+  template:
+    metadata:
+      labels:
+        app: azure-file-csi-driver
+    spec:
+      containers:
+        - name: azurefile
+          image: mcr.microsoft.com/oss/kubernetes-csi/azurefile-csi:v1.28.0  # VULNERABLE
